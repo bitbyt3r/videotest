@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Epiphan Pearl Test Pattern</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #000;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #fff;
+    }
+
+    /* Main Layout Grid */
+    .pattern-container {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    /* Top 67%: Standard 75% SMPTE Color Bars */
+    .smpte-top {
+      display: flex;
+      height: 67%;
+      width: 100%;
+    }
+    .bar { flex: 1; height: 100%; }
+    .white   { background: #c0c0c0; }
+    .yellow  { background: #c0c000; }
+    .cyan    { background: #00c0c0; }
+    .green   { background: #00c000; }
+    .magenta { background: #c000c0; }
+    .red     { background: #c00000; }
+    .blue    { background: #0000c0; }
+
+    /* Middle 8%: Reverse Castellations */
+    .smpte-mid {
+      display: flex;
+      height: 8%;
+      width: 100%;
+    }
+    .black { background: #131313; }
+
+    /* Bottom 25%: PLUGE & Continuous Motion Strip */
+    .smpte-bottom {
+      display: flex;
+      height: 25%;
+      width: 100%;
+      background: #131313;
+      position: relative;
+    }
+
+    /* Animated Scrolling Color Ramp */
+    .motion-strip {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 200%;
+      height: 40%;
+      background: linear-gradient(
+        90deg,
+        #ff0000 0%, #ffff00 16.6%, #00ff00 33.3%,
+        #00ffff 50%, #0000ff 66.6%, #ff00ff 83.3%, #ff0000 100%
+      );
+      animation: scrollGradient 4s linear infinite;
+    }
+
+    @keyframes scrollGradient {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Bouncing Motion Box for Frame Drop Detection */
+    .bouncer {
+      position: absolute;
+      bottom: 8%;
+      left: 0;
+      width: 8vw;
+      height: 8vh;
+      background: #ffffff;
+      border: 4px solid #ff0055;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      font-weight: bold;
+      font-size: 1.5vw;
+      animation: bounceX 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes bounceX {
+      0%   { transform: translateX(2vw); }
+      100% { transform: translateX(90vw); }
+    }
+
+    /* Center Telemetry HUD */
+    .hud {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.85);
+      border: 2px solid #ffffff;
+      padding: 2vh 3vw;
+      text-align: center;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      z-index: 10;
+    }
+
+    .hud-title {
+      font-size: 1.8vw;
+      letter-spacing: 0.15em;
+      color: #00ffcc;
+      margin-bottom: 1vh;
+    }
+
+    .hud-timecode {
+      font-size: 4.5vw;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+    }
+
+    .hud-meta {
+      margin-top: 1vh;
+      font-size: 1.4vw;
+      color: #cccccc;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="pattern-container">
+    <!-- Top SMPTE Bars -->
+    <div class="smpte-top">
+      <div class="bar white"></div>
+      <div class="bar yellow"></div>
+      <div class="bar cyan"></div>
+      <div class="bar green"></div>
+      <div class="bar magenta"></div>
+      <div class="bar red"></div>
+      <div class="bar blue"></div>
+    </div>
+
+    <!-- Middle Castellations -->
+    <div class="smpte-mid">
+      <div class="bar blue"></div>
+      <div class="bar black"></div>
+      <div class="bar magenta"></div>
+      <div class="bar black"></div>
+      <div class="bar cyan"></div>
+      <div class="bar black"></div>
+      <div class="bar white"></div>
+    </div>
+
+    <!-- Bottom Motion Area -->
+    <div class="smpte-bottom">
+      <div class="motion-strip"></div>
+      <div class="bouncer">SYNC</div>
+    </div>
+
+    <!-- Live Timecode & Resolution Overlay -->
+    <div class="hud">
+      <div class="hud-title">WEB SOURCE TEST PATTERN</div>
+      <div class="hud-timecode" id="timecode">00:00:00:00</div>
+      <div class="hud-meta" id="meta">Loading metrics...</div>
+    </div>
+  </div>
+
+  <script>
+    const tcEl = document.getElementById('timecode');
+    const metaEl = document.getElementById('meta');
+
+    let frameCount = 0;
+    let lastFpsTime = performance.now();
+    let currentFps = 0;
+    const startTime = performance.now();
+
+    function pad(num, size = 2) {
+      return String(Math.floor(num)).padStart(size, '0');
+    }
+
+    function update(now) {
+      frameCount++;
+
+      // Calculate live FPS every 500ms
+      if (now - lastFpsTime >= 500) {
+        currentFps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+        frameCount = 0;
+        lastFpsTime = now;
+      }
+
+      // Calculate elapsed timecode (HH:MM:SS:FF)
+      const elapsedMs = now - startTime;
+      const totalSeconds = elapsedMs / 1000;
+      const hours = (totalSeconds / 3600) % 24;
+      const minutes = (totalSeconds / 60) % 60;
+      const seconds = totalSeconds % 60;
+      const frames = (elapsedMs % 1000) / (1000 / 60);
+
+      tcEl.textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}:${pad(frames)}`;
+      metaEl.textContent = `${window.innerWidth}x${window.innerHeight} | ${currentFps} FPS`;
+
+      requestAnimationFrame(update);
+    }
+
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>
+
